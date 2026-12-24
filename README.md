@@ -27,7 +27,7 @@ flowchart LR
 npm install @superinstance/quilt-ai
 ```
 
-Release 0.1.0 on npm does not yet run `ai` cells from a sheet (the fix is in this repo, not yet published). Calling the engine directly works on 0.1.0.
+Use 0.1.1 or later: 0.1.0 does not run `ai` cells from a sheet.
 
 ## Quick start
 

@@ -1,6 +1,6 @@
 {
   "name": "@superinstance/quilt-ai",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AI cells for Quilt — 4 providers, 8 cell kinds, one uniform interface. LLMs, embeddings, vision, translation, code, all as first-class reactive cells.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
