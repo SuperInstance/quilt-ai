@@ -73,6 +73,12 @@ export class AIEngine {
   /** Call an AI cell. Caches by config hash. */
   async call(config: AIConfig, opts: { useCache?: boolean; signal?: AbortSignal } = {}): Promise<AIResult> {
     const { useCache = true, signal } = opts;
+    // A quilt-core sheet writes `kind: ai` with the sub-kind in `ai_kind`.
+    // Providers dispatch on `kind`, so put the sub-kind there.
+    const sheetCell = config as unknown as { kind: string; ai_kind?: AIConfig["kind"] };
+    if (sheetCell.kind === "ai" && sheetCell.ai_kind) {
+      config = { ...config, kind: sheetCell.ai_kind } as AIConfig;
+    }
     const cacheKey = this.cacheKey(config);
 
     // Check cache
@@ -170,6 +176,11 @@ export class AIEngine {
       ...((config as any).language !== undefined && { language: (config as any).language }),
       ...((config as any).max_words !== undefined && { max_words: (config as any).max_words }),
       t: config.temperature,
+      // These change the answer too.
+      ...((config as any).messages !== undefined && { messages: (config as any).messages }),
+      max_tokens: config.max_tokens,
+      stop: config.stop,
+      ...((config as any).response_format !== undefined && { response_format: (config as any).response_format }),
     });
     return key;
   }

@@ -27,51 +27,55 @@ flowchart LR
 npm install @superinstance/quilt-ai
 ```
 
+Release 0.1.0 on npm does not yet run `ai` cells from a sheet (the fix is in this repo, not yet published). Calling the engine directly works on 0.1.0.
+
 ## Quick start
 
-```typescript
-import { AIEngine, createEngine } from '@superinstance/quilt-ai';
+No API key needed for this one: a stand-in provider answers, so you can see the wiring.
 
-// Option 1: read keys from environment
-const ai = createEngine();
-
-// Option 2: pass keys explicitly
-const ai = new AIEngine({
-  zaiKey: process.env.ZAI_TOKEN,
-  kimiKey: process.env.KIMI_TOKEN,
-  deepseekKey: process.env.DEEPSEEK_TOKEN,
-  cloudflareKey: process.env.CLOUDFLARE_TOKEN,
-  cloudflareAccountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-});
-
-// Use it directly
-const answer = await ai.call({
-  id: 'answer',
-  kind: 'ai.llm',
-  provider: 'zai',
-  model: 'glm-4.5',
-  prompt: 'What is Quilt?',
-});
-console.log(answer);
-```
-
-Or wire it into a Quilt sheet:
-
-```typescript
-import { Quilt } from '@superinstance/quilt-core';
+```javascript
+// demo.mjs
 import { AIEngine } from '@superinstance/quilt-ai';
 
-const sheet = new Quilt({ ai: new AIEngine() });
+const ai = new AIEngine();
+ai.registerProvider('echo', {
+  name: 'echo',
+  models: { t: { id: 't', name: 'T', context_length: 1000 } },
+  call: async (config) => ({ result: `you asked: ${config.prompt}` }),
+}, 'unused');
 
-sheet.load({
+console.log(await ai.call({ kind: 'ai.llm', provider: 'echo', model: 't', prompt: 'What is Quilt?' }));
+// you asked: What is Quilt?
+```
+
+For a real model, set a key and name the provider:
+
+```javascript
+import { createEngine } from '@superinstance/quilt-ai';
+
+const ai = createEngine(); // reads ZAI_TOKEN, KIMI_TOKEN, DEEPSEEK_TOKEN, CLOUDFLARE_TOKEN
+const answer = await ai.call({ kind: 'ai.llm', provider: 'zai', model: 'glm-4.5', prompt: 'What is Quilt?' });
+```
+
+Or wire it into a Quilt sheet (from a clone of this repo until the next release). In a sheet the kind is `ai` and the sub-kind goes in `ai_kind`:
+
+```javascript
+import { QuiltEngine } from '@superinstance/quilt-core';
+import { createEngine } from '@superinstance/quilt-ai';
+
+const quilt = new QuiltEngine('demo', { ai: createEngine() });
+quilt.loadSheet({
+  id: 'demo',
+  title: 'demo',
+  version: '0.1.0',
   cells: [
     { id: 'question', kind: 'value', value: 'What is Quilt?' },
-    { id: 'answer', kind: 'ai.llm', provider: 'zai', model: 'glm-4.5', prompt: '{{question}}' },
+    { id: 'answer', kind: 'ai', ai_kind: 'ai.llm', provider: 'zai', model: 'glm-4.5', prompt: '{{question}}' },
   ],
 });
 
-await sheet.tick();
-console.log(sheet.get('answer'));
+const answer = await quilt.get('answer');
+console.log(answer.data ?? answer.error);
 ```
 
 ## The 4 providers
@@ -97,6 +101,8 @@ console.log(sheet.get('answer'));
 | `ai.vision` | image + prompt | text | Caption an image |
 
 ## The 6 patterns
+
+These are sketches of shapes to build, written in shorthand. They, and the files in [`examples/`](./examples), use `kind: ai.llm` and some cell features that `quilt-core` does not load as written; use the `kind: ai` form above to run them.
 
 ### 1. Cascade
 
@@ -152,7 +158,7 @@ console.log(sheet.get('answer'));
 
 ### 6. Memoize
 
-Cells cache by input hash automatically. Re-setting a cell with the same value is a no-op.
+The engine caches answers by the inputs of the call: kind, provider, model, prompt or messages, and the settings that change the answer.
 
 ## API
 
@@ -192,7 +198,7 @@ Reads keys from `process.env`:
 
 ## Security
 
-**Never put API keys in YAML sheets.** Sheets are typically committed to git. Quilt refuses to load sheets that contain keys.
+**Never put API keys in YAML sheets.** Sheets are typically committed to git. Nothing scans a sheet for keys, so that is on you.
 
 The 3 layers:
 
@@ -202,7 +208,7 @@ The 3 layers:
 
 ## Examples
 
-See the [`examples/`](./examples) directory for complete sheets:
+The [`examples/`](./examples) directory holds sheet sketches (see the note under patterns):
 
 - `01-basic-llm.yaml` — single LLM call
 - `02-fanout-3models.yaml` — 3 models in parallel
@@ -217,52 +223,11 @@ See the [`examples/`](./examples) directory for complete sheets:
 npm test
 ```
 
-The test suite runs 7 unit tests. To run real API tests, set the env vars first.
+The tests use stand-in providers and make no network calls.
 
 ## Part of Quilt
 
-`@superinstance/quilt-ai` is one of 13 packages in the Quilt ecosystem:
-
-| Package | Language | Description |
-|---------|----------|-------------|
-| [@superinstance/quilt-core](https://github.com/SuperInstance/quilt) | TS | Reactive engine |
-| [@superinstance/quilt-cli](https://github.com/SuperInstance/quilt) | TS | CLI + MCP server |
-| [quilt-rust](https://github.com/SuperInstance/quilt-rust) | Rust | Sync + async engine |
-| [quilt-live](https://github.com/SuperInstance/quilt-live) | HTML | Single-file, offline |
-| [quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare) | Workers | Edge-native with D1, Vectorize |
-| **@superinstance/quilt-ai** (this) | TS | AI cells: 4 providers, 8 kinds |
-| [quilt-esp32](https://github.com/SuperInstance/quilt-esp32) | Rust | Microcontroller |
-| [quilt-mesh](https://github.com/SuperInstance/quilt-mesh) | TS | CRDT peer-to-peer |
-| [quilt-agent](https://github.com/SuperInstance/quilt-agent) | TS | LLM agent sheet |
-| [quilt-time](https://github.com/SuperInstance/quilt-time) | TS | Time travel |
-| [quilt-vault](https://github.com/SuperInstance/quilt-vault) | TS | Encryption |
-| [quilt-vision](https://github.com/SuperInstance/quilt-vision) | TS | Computer vision |
-| [quilt-zk](https://github.com/SuperInstance/quilt-zk) | TS | Zero-knowledge proofs |
-| [quilt-flow](https://github.com/SuperInstance/quilt-flow) | TS | Visual editor |
-
-## Related Quilt repos
-
-Quilt is an ecosystem of 15 repos, 5 deployment tiers, 3 languages. This repo is part of:
-
-| Tier | Repo | What it is |
-|---|---|---|
-| **Canonical** | [quilt](https://github.com/SuperInstance/quilt) | TypeScript core (this ecosystem's home base) |
-| **Compiled** | [quilt-rust](https://github.com/SuperInstance/quilt-rust) | Rust port — single static binary, axum, crossterm |
-| **Browser** | [quilt-live](https://github.com/SuperInstance/quilt-live) | Single 70KB HTML file that runs anywhere |
-| **IoT** | [quilt-esp32](https://github.com/SuperInstance/quilt-esp32) | no_std Rust for ESP32, sensors + actuators |
-| **Edge** | [quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare) | Cloudflare Workers + D1 + Vectorize + R2 |
-| **Codespace** | [quilt-codespace](https://github.com/SuperInstance/quilt-codespace) | GitHub Codespace as a live Quilt runtime |
-| **AI** | [quilt-ai](https://github.com/SuperInstance/quilt-ai) | LLM cells across 4 providers (z.ai, Kimi, DeepSeek, Cloudflare) |
-| **Evolution** | [quilt-evolve](https://github.com/SuperInstance/quilt-evolve) | Self-improvement loops, 4 components, 5 scopes |
-| **Mesh** | [quilt-mesh](https://github.com/SuperInstance/quilt-mesh) | CRDT-backed cross-tab / cross-device sync |
-| **Agent** | [quilt-agent](https://github.com/SuperInstance/quilt-agent) | LLM agent as a sheet — memory, tools, reasoning |
-| **Time** | [quilt-time](https://github.com/SuperInstance/quilt-time) | Time-series cells with rolling windows |
-| **Vault** | [quilt-vault](https://github.com/SuperInstance/quilt-vault) | Secrets cells with per-cell ACLs |
-| **Vision** | [quilt-vision](https://github.com/SuperInstance/quilt-vision) | Computer-vision cells (camera → scene → caption) |
-| **ZK** | [quilt-zk](https://github.com/SuperInstance/quilt-zk) | Zero-knowledge cell verification primitives |
-| **Flow** | [quilt-flow](https://github.com/SuperInstance/quilt-flow) | Workflow cells — DAG execution, retry, rollback |
-
-See the [Federation landing page](https://superinstance.github.io/quilt/landing/federation.html) for the architecture and the [Engineering Bar](https://github.com/SuperInstance/quilt/blob/main/docs/engineering-bar.md) for what "done right" means across all 15 repos.
+`@superinstance/quilt-ai` is one of the [Quilt](https://github.com/SuperInstance/quilt) family. The list of sibling repos is in [quilt's README](https://github.com/SuperInstance/quilt#-the-repos).
 
 ---
 
